@@ -1,0 +1,42 @@
+resource "aws_instance" "webserver" {
+  ami           = var.ami
+  count         = var.number_of_instances
+  instance_type = var.instance_type
+  key_name      = aws_key_pair.website_key_pair.id
+  tags = {
+    "Name" = "${var.project-name}-${count.index + 1}"
+  }  
+  subnet_id = aws_subnet.project-sb-pub-az-1.id
+}
+
+resource "aws_eip" "lb" {
+  domain   = "vpc"
+}
+
+resource "aws_eip_association" "eip_assoc" {
+  allocation_id       = aws_eip.lb.id
+  network_interface_id = aws_network_interface.public.id
+}
+
+resource "aws_network_interface" "public" {
+  subnet_id = aws_subnet.project-sb-pub-az-1.id
+  security_groups = [
+    aws_security_group.ssh_allow.id,
+    aws_security_group.http_allow.id
+  ]
+}
+
+resource "aws_network_interface" "private" {
+  subnet_id = aws_subnet.project-sb-pri-az-1.id
+  security_groups = [
+    aws_security_group.ssh_allow.id,
+    aws_security_group.http_allow.id
+  ]
+}
+
+resource "aws_network_interface_attachment" "private" {
+  count                = var.number_of_instances
+  instance_id          = aws_instance.webserver[count.index].id
+  network_interface_id = aws_network_interface.private.id
+  device_index         = 1
+}
